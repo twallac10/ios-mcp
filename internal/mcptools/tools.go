@@ -570,7 +570,11 @@ type CreateEventArgs struct {
 	Notes    string `json:"notes,omitempty" jsonschema:"Optional free-text notes/description."`
 }
 
-func (svc *Service) createEvent(ctx context.Context, _ *mcp.CallToolRequest, args CreateEventArgs) (*mcp.CallToolResult, EventOut, error) {
+func (svc *Service) createEvent(ctx context.Context, req *mcp.CallToolRequest, args CreateEventArgs) (*mcp.CallToolResult, EventOut, error) {
+	if claimTypes, err := requireWriter(req); err != nil {
+		svc.log.Warn("create_event refused", "reason", err.Error(), "claim_types", claimTypes)
+		return nil, EventOut{}, err
+	}
 	if strings.TrimSpace(args.Title) == "" {
 		return nil, EventOut{}, fmt.Errorf("title must not be empty")
 	}

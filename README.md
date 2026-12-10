@@ -24,6 +24,12 @@ There is **no update or delete tool in v1**, by design — see "Notes" below.
 Only calendars on the configured allowlist (`ICLOUD_CALENDAR_ALLOWLIST`) are
 visible to any tool, including `list_calendars` itself.
 
+**Read-only callers.** `create_event` needs a signed-in user (a delegated token
+with the `access_as_user` scope, which Claude's connector has). App-only callers,
+such as the [software factory](https://github.com/twallac10/factory)'s calendar
+access (Entra app `factory-calendar-reader`, app role `Calendar.Read`), get the
+three read tools only (`internal/mcptools/caller.go`).
+
 ## Getting started
 
 Prerequisites: Go, the [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli)
