@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"os"
 	"slices"
 	"strings"
 
@@ -16,14 +17,19 @@ var errReadOnlyCaller = errors.New("this caller has read-only access: create_eve
 // strips any client-supplied X-MS-CLIENT-PRINCIPAL, and adds its own with the token's claims. Only a
 // signed-in user (a delegated token carrying the access_as_user scope, as Claude's connector gets) may
 // write. App-only callers, such as the software factory's read-only access, can only read. With no
-// principal at all (local `func start`, where Easy Auth doesn't run) the caller is trusted.
+// principal, a local run (`func start`, no Easy Auth) is trusted; in Azure it is refused.
 // On refusal it also returns the claim types (never values) it saw, for the log.
 func requireWriter(req *mcp.CallToolRequest) ([]string, error) {
-	if req == nil || req.Extra == nil || req.Extra.Header == nil {
-		return nil, nil
+	raw := ""
+	if req != nil && req.Extra != nil && req.Extra.Header != nil {
+		raw = req.Extra.Header.Get("X-MS-CLIENT-PRINCIPAL")
 	}
-	raw := req.Extra.Header.Get("X-MS-CLIENT-PRINCIPAL")
 	if raw == "" {
+		// Fail closed in Azure (where Easy Auth should always have added a principal); trust only local
+		// runs. WEBSITE_SITE_NAME comes from the server's environment, never from the request.
+		if os.Getenv("WEBSITE_SITE_NAME") != "" {
+			return nil, errReadOnlyCaller
+		}
 		return nil, nil
 	}
 	b, err := base64.StdEncoding.DecodeString(raw)

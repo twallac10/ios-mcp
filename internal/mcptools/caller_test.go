@@ -90,3 +90,16 @@ func TestReadToolsWorkForAppOnlyCallers(t *testing.T) {
 		t.Fatalf("listCalendars = %+v, %v; want one calendar", out, err)
 	}
 }
+
+func TestCreateEvent_InAzureRefusesMissingPrincipal(t *testing.T) {
+	t.Setenv("WEBSITE_SITE_NAME", "ios-mcp") // set by Azure on every Function App
+	fake := &fakeClient{calendars: []icloud.Calendar{{Path: "/1/calendars/home/", Name: "Home"}}}
+	svc, _ := newTestService(fake, "Home")
+	// Easy Auth off or misconfigured: no principal header at all.
+	if _, _, err := svc.createEvent(context.Background(), callReq(http.Header{}), dentist); err == nil {
+		t.Fatal("createEvent succeeded in Azure without a principal, want refusal")
+	}
+	if len(fake.createCalls) != 0 {
+		t.Errorf("created %d events, want none", len(fake.createCalls))
+	}
+}
